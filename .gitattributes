@@ -1,0 +1,7 @@
+COIL.COM binary
+COIL.hex text eol=lf
+*.md text eol=lf
+LICENSE text eol=lf
+*.png binary
+*.webp binary
+*.gif binary

@@ -1,0 +1,95 @@
+0000: b8 13 00 cd 10              | START. Select 320 x 200 VGA mode 13h.
+0005: 68 00 a0 07                 | Point ES at the VGA pixel buffer.
+0009: 89 e5                       | Keep the initial stack pointer in BP for replay.
+000b: 68 00 48 68 00 28           | Spawn at (4.5, 2.5). Each tile is 4096 units wide.
+0011: 6a 00 6a 7f                 | Face east. Use 127 units per radian.
+0015: 83 ec 0a                    | Reserve five words for vectors and map addresses.
+0018: 6a 80                       | Start the eight-turn clock with bit 7 set.
+001a: 6a 10 6a 08                 | Start with 16 foes and 8 health points.
+
+001e: bb 00 04                    | ARENA. The 16 x 16 map starts at DS offset 0400h.
+0021: c6 07 11                    | Start this cell as a wall (palette index 17).
+0024: f6 c3 0f 74 15              | Keep column zero solid.
+0029: f6 c3 f0 74 10              | Keep row zero solid. Coordinates wrap at 16 tiles.
+002e: 88 d8 24 33 74 0a           | Keep a pillar if X and Y are both multiples of 4.
+0034: 3c 22 0f 94 c0              | Put a foe at (2, 2) in each 4 x 4 block.
+0039: c0 e0 02 88 07              | Store 4 for a foe or 0 for open floor.
+003e: fe c3 75 df                 | Repeat from 0021 until the byte index wraps.
+
+0042: df 46 fa de 76 f8           | VIEW. Convert the signed heading to radians.
+0048: d9 fb                       | Compute sine and cosine together on the x87.
+004a: de 4e f8 df 5e f6           | Scale cosine by 127 and round to get forward X.
+0050: de 4e f8 df 5e f4           | Do the same with sine for forward Y.
+0056: bf 60 ff                    | Index the screen columns from -160 to +159.
+0059: 8b 46 f4 0f af c7 c1 f8 08  | Scale forward Y by the column offset over 256.
+0062: f7 d8 03 46 f6 89 46 f2     | Subtract from forward X to get the ray's X step.
+006a: 8b 76 f6 0f af f7 c1 fe 08  | Scale forward X by the same column factor.
+0073: 03 76 f4                    | Add to forward Y to get the ray's Y step.
+0076: 8b 46 fe 8b 56 fc 31 c9     | Start at the player's position with depth zero.
+007e: 41 03 46 f2 01 f2           | Count a step and advance along the ray.
+0084: e8 4d 01 74 f5              | Look up the cell at 01d4. Repeat while empty.
+0089: 85 ff 75 03 89 5e f0        | Save the center ray's first solid cell for firing.
+
+0090: 8a 1f 30 e6                 | SURFACES. Mix hit coordinates for vertical seams.
+0094: 57 81 c7 a0 7d              | Save the column and locate its pixel on row 100.
+0099: 89 fe 81 ee 40 01 31 c0     | Pair it with row 99. Start at texture height zero.
+00a1: b2 12 80 fc 10 73 19        | Use dark gray past the top and bottom of the face.
+00a8: 88 da f6 c6 03 74 12        | Use the map byte as the dark seam color.
+00af: 80 fc 0d 73 0d              | Keep the outer rim dark too.
+00b4: 80 ca 08 84 e4 75 06        | Brighten the panel interior. Check for its midline.
+00bb: c0 ea 02 80 f2 0d           | Give walls a cyan stripe and foes a yellow one.
+00c1: 26 88 14 26 88 15           | Write the same color above and below the horizon.
+00c7: 01 c8                       | Advance by ray depth. Distant faces appear shorter.
+00c9: 81 c7 40 01 81 ee 40 01     | Move both pixel addresses outward by one row.
+00d1: 73 ce                       | Repeat from 00a1 until the upper address wraps.
+00d3: 5f 47 81 ff a0 00           | Restore the column and check the right edge.
+00d9: 0f 8c 7c ff                 | Cast the next ray at 0059.
+
+00dd: 26 c6 06 a0 7d 0f           | SIGHTS. Put a white dot at (160, 100).
+00e3: bb a0 b9 ba 07 00           | Start the muzzle at row 148 with half-width 7.
+00e9: 89 df 89 de 89 d1           | Place two cursors at the center of the gun.
+00ef: 88 c8 24 0f 0c 10           | Cycle through the 16 grayscale palette entries.
+00f5: aa 4e 26 88 04 e2 f3        | Paint mirrored pixels out to both edges.
+00fc: 26 c7 07 0b 0b              | Light a two-pixel cyan rail down the center.
+0101: 42 81 c3 40 01 73 e1        | Widen each row until the video offset wraps.
+0108: bf 80 f2                    | Start the status bars at the left of row 194.
+010b: 6b 4e e8 08 b0 0b f3 aa     | Draw 8 cyan pixels for each health point.
+0113: 6b 4e ea 04 b0 0c f3 aa     | Append 4 red pixels for each surviving foe.
+
+011b: 30 e4 cd 16                 | INPUT. Wait for a BIOS keystroke.
+011f: 3c 1b 75 07                 | Escape takes the exit path below.
+0123: b8 03 00 cd 10 cd 20        | Restore text mode and return to DOS.
+012a: 31 c9 3c 20 75 14           | Start with no movement. Space fires.
+0130: 8b 5e f0 80 3f 04 75 24     | A wall on the center ray blocks the shot.
+0138: c6 07 00 fe 4e ea           | Erase the foe from the map and decrement the count.
+013e: b0 0b 74 6a eb 18           | Select cyan. On the final kill, jump to 01ac.
+0144: 86 c4 2c 04 24 0f 2c 08 98  | Fold the scan code into a signed value from -8 to 7.
+014d: a8 01 74 08                 | Odd values turn. Even values move.
+0151: 6b c0 14 01 46 fa eb 03     | Left and right change the heading by -20 and +20.
+0159: 6b c8 fe                    | Up and down give +8 and -8 forward steps.
+015c: 8b 46 f6 0f af c1 03 46 fe  | Compute the proposed X coordinate.
+0165: 8b 56 f4 0f af d1 03 56 fc  | Compute the proposed Y coordinate.
+016e: e8 63 00 75 09              | Reject the move if the destination is occupied.
+0173: 89 46 fe 89 56 fc 89 5e ee  | Save the new position and the player's map address.
+
+017c: d0 4e ec 73 40              | PURSUIT. Rotate the clock. Foes act every 8 turns.
+0181: bf 01 00 8b 5e ee           | Start at the player's cell and scan lower addresses.
+0187: 29 fb 84 db 74 30           | End this pass when the index byte reaches zero.
+018d: 80 3f 04 75 f5              | Skip cells without a foe.
+0192: 89 fe 8a 46 ee 30 d8        | Aim one cell toward the player's map address.
+0199: a8 f0 74 03 c1 e6 04        | If the rows differ, take a vertical stride of 16.
+01a0: 01 de 3b 76 ee 75 09        | Check whether the proposed step reaches the player.
+01a7: fe 4e e8 b0 0c              | Contact costs one health point. Select red.
+01ac: 74 16 eb d7                 | End on zero health or zero foes. Otherwise scan on.
+01b0: 80 3c 00 75 d2              | A wall or another foe blocks the step.
+01b5: c6 04 04 c6 07 00 eb ca     | Mark the new cell, erase the old one and scan on.
+01bd: f7 df 78 c3                 | Reverse once to scan higher addresses from 0184.
+01c1: e9 7e fe                    | Redraw the view at 0042.
+
+01c4: 31 ff b9 00 fa f3 aa        | RESULT. Fill all 64,000 pixels with cyan or red.
+01cb: 30 e4 cd 16                 | Wait for any key.
+01cf: 89 ec e9 2c fe              | Reset the stack and start a fresh arena at 0000.
+
+01d4: 88 f3 80 e3 f0              | LOOKUP. Place the top 4 bits of Y in the row field.
+01d9: 88 e7 c0 ef 04 08 fb        | Combine with the top 4 bits of X for the column.
+01e0: b7 04 80 3f 00 c3           | Return the map address in BX and set zero if empty.
